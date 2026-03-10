@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:14
+    restart: always
+    environment:
+      POSTGRES_DB: insta_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: adminadmin
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    networks:
+      - insta_network
+
+  web:
+    build: .
+    command: >
+      bash -c "python manage.py collectstatic --noinput &&
+               python manage.py makemigrations &&
+               python manage.py migrate &&
+               gunicorn -w 2 -b 0.0.0.0:8000 mysite.wsgi:application"
+    volumes:
+      - .:/app
+      - static_volume:/app/static
+      - media_volume:/app/media
+    expose:
+      - "8000"
+    depends_on:
+      - db
+    environment:
+      - POSTGRES_DB=insta_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=adminadmin
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - INSTAGRAM_ACCESS_TOKEN=your_token_here
+      - INSTAGRAM_USER_ID=your_user_id_here
+    env_file:
+      - .env
+    networks:
+      - insta_network
+    restart: always
+    mem_limit: 512m
+
+  nginx:
+    build: ./nginx
+    ports:
+      - "80:80"
+    volumes:
+      - static_volume:/app/static
+      - media_volume:/app/media
+    depends_on:
+      - web
+    networks:
+      - insta_network
+    restart: always
+    mem_limit: 256m
+
+volumes:
+  postgres_data:
+  static_volume:
+  media_volume:
+
+networks:
+  insta_network:
+    driver: bridge
